@@ -20,6 +20,10 @@ const login = async (req, res) => {
             });
         }
 
+        if (response?.inactive) {
+            return res.status(403).json({ success: false, message: "This account is inactive. Contact an administrator." });
+        }
+
         return res.json({
             success: true,
             message: "Login Success",

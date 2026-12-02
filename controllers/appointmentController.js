@@ -29,12 +29,15 @@ const getAppointments = asyncHandler(async (req, res) => {
 });
 
 const getCalendarAppointments = asyncHandler(async (req, res) => {
-    const { startDate, endDate, provider, status } = req.query;
+    const { startDate, endDate, provider, status, type, search, patientId } = req.query;
     const result = await appointmentService.getCalendarAppointments({
         startDate,
         endDate,
         provider,
-        status
+        status,
+        type,
+        search,
+        patientId
     });
 
     return sendSuccess(res, result, "Calendar appointments fetched successfully");

@@ -1,6 +1,7 @@
-jest.mock("../config/db", () => ({ query: jest.fn() }));
+jest.mock("../config/db", () => ({ query: jest.fn(), promise: jest.fn() }));
 
 const pool = require("../config/db");
+pool.promise.mockReturnValue({ query: pool.query });
 const dashboardService = require("../services/dashboardService");
 
 const mockRows = () => [
@@ -20,6 +21,7 @@ const mockRows = () => [
 describe("dashboardService.getSummary", () => {
     beforeEach(() => {
         pool.query.mockReset();
+        pool.promise.mockReturnValue({ query: pool.query });
         mockRows().forEach((rows) => pool.query.mockResolvedValueOnce([rows]));
     });
 
@@ -45,5 +47,18 @@ describe("dashboardService.getSummary", () => {
             expect(Array.isArray(params)).toBe(true);
         }
         expect(pool.query.mock.calls[0][1]).toContain("Dr. Test Provider");
+    });
+
+    test("returns zero metrics and empty lists when tables have no rows", async () => {
+        pool.query.mockReset();
+        pool.promise.mockReturnValue({ query: pool.query });
+        for (let index = 0; index < 11; index += 1) pool.query.mockResolvedValueOnce([[]]);
+        const result = await dashboardService.getSummary();
+        expect(result.kpis.appointmentsToday.value).toBe(0);
+        expect(result.kpis.revenueMonth.value).toBe(0);
+        expect(result.todaySchedule).toEqual([]);
+        expect(result.recentPatients).toEqual([]);
+        expect(result.recentActivity).toEqual([]);
+        expect(result.alerts.every((item) => item.count === 0)).toBe(true);
     });
 });

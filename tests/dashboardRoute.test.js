@@ -1,5 +1,5 @@
 jest.mock("dotenv", () => ({ config: jest.fn() }));
-jest.mock("../config/db", () => ({ query: jest.fn() }));
+jest.mock("../config/db", () => ({ query: jest.fn(), promise: jest.fn() }));
 
 const jwt = require("jsonwebtoken");
 const request = require("supertest");
@@ -24,6 +24,8 @@ describe("GET /api/dashboard/summary", () => {
     beforeEach(() => {
         process.env.JWT_SECRET = "dashboard-integration-test-secret";
         pool.query.mockReset();
+        pool.promise.mockReturnValue({ query: pool.query });
+        pool.query.mockResolvedValueOnce([[{ status: "active" }]]);
         integrationRows.forEach((rows) => pool.query.mockResolvedValueOnce([rows]));
     });
 
@@ -35,7 +37,7 @@ describe("GET /api/dashboard/summary", () => {
         expect(response.body.success).toBe(true);
         expect(response.body.data.filters).toEqual({ range: "7days", provider: "Dr. Integration" });
         expect(response.body.data.todaySchedule[0].id).toBe("APT-INT");
-        expect(pool.query).toHaveBeenCalledTimes(11);
+        expect(pool.query).toHaveBeenCalledTimes(12);
     });
 
     test("rejects invalid query filters before querying the database", async () => {
@@ -44,7 +46,7 @@ describe("GET /api/dashboard/summary", () => {
 
         expect(response.status).toBe(400);
         expect(response.body.success).toBe(false);
-        expect(pool.query).not.toHaveBeenCalled();
+        expect(pool.query).toHaveBeenCalledTimes(1);
     });
 
     test("rejects provider names longer than the supported limit", async () => {
@@ -54,7 +56,7 @@ describe("GET /api/dashboard/summary", () => {
 
         expect(response.status).toBe(400);
         expect(response.body.errors[0]).toMatch(/provider/);
-        expect(pool.query).not.toHaveBeenCalled();
+        expect(pool.query).toHaveBeenCalledTimes(1);
     });
 
     test("requires JWT authentication", async () => {

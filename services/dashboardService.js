@@ -1,6 +1,7 @@
-const pool = require("../config/db");
+const db = require("../config/db");
 
 const getSummary = async ({ range = "today", provider = "" } = {}) => {
+    const pool = db.promise();
     const rangeDays = { today: 1, "7days": 7, "30days": 30 }[range] || 1;
     const providerName = provider.trim();
     const providerFilter = [providerName, providerName];
@@ -59,10 +60,10 @@ const getSummary = async ({ range = "today", provider = "" } = {}) => {
             FROM appointments WHERE (? = '' OR provider_name = ?)`, providerFilter)
     ];
     const results = await Promise.all(queries);
-    const rows = results.map(([data]) => data);
-    const [appointmentMetrics] = rows[0];
-    const [patientMetrics] = rows[1];
-    const [billingMetrics] = rows[2];
+    const rows = results.map(([data]) => Array.isArray(data) ? data : []);
+    const [appointmentMetrics = {}] = rows[0];
+    const [patientMetrics = {}] = rows[1];
+    const [billingMetrics = {}] = rows[2];
     const pct = (current, previous) => Number(previous) ? Number((((Number(current) - Number(previous)) / Number(previous)) * 100).toFixed(1)) : (Number(current) ? 100 : 0);
     const trend = (current, previous) => ({ changePct: pct(current || 0, previous || 0), direction: Number(current || 0) >= Number(previous || 0) ? "up" : "down" });
     const amount = (value) => Number(Number(value || 0).toFixed(2));
@@ -95,9 +96,9 @@ const getSummary = async ({ range = "today", provider = "" } = {}) => {
         recentPatients: rows[7].map((item) => ({ id: item.id, name: `${item.first_name} ${item.last_name}`, createdAt: item.created_at })),
         upcomingAppointments: rows[8].map((item) => ({ id: item.appointment_number, date: item.appointment_date, time: item.start_time, patientId: item.patient_id, patientName: item.patient_name, type: item.appointment_type, provider: item.provider_name, status: item.status })),
         alerts: [
-            { id: "overdue", label: "Overdue invoices", count: Number(rows[10][0].overdue || 0), severity: "high" },
-            { id: "unconfirmed", label: "Appointments to confirm", count: Number(rows[10][0].unconfirmed || 0), severity: "medium" },
-            { id: "incomplete", label: "Incomplete patient records", count: Number(rows[10][0].incomplete || 0), severity: "low" }
+            { id: "overdue", label: "Overdue invoices", count: Number(rows[10][0]?.overdue || 0), severity: "high" },
+            { id: "unconfirmed", label: "Appointments to confirm", count: Number(rows[10][0]?.unconfirmed || 0), severity: "medium" },
+            { id: "incomplete", label: "Incomplete patient records", count: Number(rows[10][0]?.incomplete || 0), severity: "low" }
         ],
         recentActivity: rows[9].map((item) => ({ id: item.id, action: item.action, entityType: item.entity_type, entityId: item.entity_id, details: item.details, createdAt: item.created_at }))
     };

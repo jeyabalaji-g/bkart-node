@@ -4,7 +4,7 @@
 -- 1. Demo account required by the user_settings and notification_settings rows below.
 -- The password is intentionally a non-usable dummy value for local demo data.
 INSERT INTO users (id, name, email, password, role)
-SELECT 1, 'Demo Administrator', 'admin@example.com', 'dummy-password', 'Staff'
+SELECT 1, 'Demo Administrator', 'admin@example.com', 'dummy-password', 'Admin'
 WHERE NOT EXISTS (SELECT 1 FROM users WHERE id = 1);
 
 -- 2. Practice Settings

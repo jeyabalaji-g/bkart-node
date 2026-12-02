@@ -1,0 +1,13 @@
+const express = require("express");
+const router = express.Router();
+const controller = require("../controllers/patientRecordController");
+const authMiddleware = require("../middleware/authMiddleware");
+const { validate } = require("../middleware/validationMiddleware");
+const { validatePatientCreate, validatePatientUpdate } = require("../validators/patientRecordValidator");
+router.use(authMiddleware);
+router.get("/", controller.list);
+router.get("/:id", controller.get);
+router.post("/", validate(validatePatientCreate), controller.create);
+router.put("/:id", validate(validatePatientUpdate), controller.update);
+router.patch("/:id/deactivate", controller.deactivate);
+module.exports = router;

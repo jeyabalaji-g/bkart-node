@@ -16,6 +16,8 @@ const reportRoutes = require("./routes/reportRoutes");
 const settingsRoutes = require("./routes/settingsRoutes");
 const notificationRoutes = require("./routes/notificationRoutes");
 const dashboardRoutes = require("./routes/dashboardRoutes");
+const providerRoutes = require("./routes/providerRoutes");
+const patientRecordRoutes = require("./routes/patientRecordRoutes");
 
 // Middleware Handlers
 const errorMiddleware = require("./middleware/errorMiddleware");
@@ -71,6 +73,8 @@ app.use("/api/reports", reportRoutes);
 app.use("/api/settings", settingsRoutes);
 app.use("/api/notifications", notificationRoutes);
 app.use("/api/dashboard", dashboardRoutes);
+app.use("/api/providers", providerRoutes);
+app.use("/api/patient-records", patientRecordRoutes);
 
 // Error and 404 Handlers
 app.use(notFoundMiddleware);

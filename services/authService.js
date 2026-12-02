@@ -12,7 +12,8 @@ const login = (email, password) => {
                 name,
                 email,
                 password,
-                role
+                role,
+                status
             FROM users
             WHERE email = ?
         `;
@@ -26,6 +27,10 @@ const login = (email, password) => {
             }
 
             const user = result[0];
+
+            if (String(user.status || "active").toLowerCase() !== "active") {
+                return resolve({ inactive: true });
+            }
 
             const validPassword = await bcrypt.compare(
                 password,

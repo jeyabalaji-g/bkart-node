@@ -155,3 +155,31 @@ Unless stated otherwise, endpoints below require a bearer token. Login and logou
 The dashboard service uses parameterized MySQL queries against the existing `patients`, `appointments`, `invoices`, and `audit_logs` tables. Existing appointment date and invoice date/status indexes support the main date-filtered reads. For larger tables, consider adding `INDEX idx_patients_created_at (created_at)` for recent patient/monthly registration queries and `INDEX idx_appointments_provider_date (provider_name, appointment_date)` for provider-filtered schedule reads. No schema change is required for this endpoint.
 
 Dashboard tests run separately from the existing backend script: `npm run test:unit`. Jest and Supertest are development dependencies; tests mock dotenv and the database pool and do not connect to MySQL. The existing `npm test` command remains `node test_backend.js`.
+
+## Calendar appointment API
+
+All calendar endpoints require JWT authentication. `GET /api/appointments/calendar` accepts `startDate`, `endDate`, `provider`, `status`, `type`, `search`, and `patientId`; it returns only matching appointments in ascending schedule order. `GET /api/providers` returns paginated user-backed providers with status/search filters. Only active provider-role users are included by default for new-booking dropdowns. Existing appointments retain their stored provider name, so historical appointments remain readable after deactivation.
+
+Appointment creation and updates validate input. The update validator permits partial payloads while checking supplied fields and the merged time range. Conflicts return HTTP 409 with the provider and conflicting time window. Create/update acquire MySQL named locks for the provider/date (using provider ID when present and a normalized name otherwise), then check and write in a transaction on the same checked-out connection. Locks and the connection are released in `finally`; the lock wait is limited to three seconds. No schema migration is needed.
+
+Run the isolated calendar/provider tests with `npm run test:unit -- --runInBand`. The Jest/Supertest tests mock dotenv and the database pool; they do not use MySQL. Keep `npm test` for the existing database-backed `test_backend.js` script.
+
+## Patient records and provider administration
+
+The protected `/api/patient-records` endpoints provide paginated search, patient profile reads, create/update, and soft deactivation (`PATCH /:id/deactivate`). Duplicate name/date-of-birth/phone records return `409`. The protected `/api/providers` endpoints provide paginated search/status filters, provider CRUD, and soft deactivation. Provider writes require an `Admin` or `Administrator` JWT role; provider passwords are hashed with bcrypt and never included in responses. Provider contacts and specialties are stored in `user_settings`.
+
+Run `database/migrations/002_add_user_status.sql` yourself before using inactive-account checks. It adds `users.status VARCHAR(16) NOT NULL DEFAULT 'active'` only when absent, preserving existing accounts as active. The standalone `database/schema.sql` includes the same column for new databases. Rollback is documented in the migration comment. No migration is run by the application.
+
+The checked-in schema default role is `Staff`; the fictional seed account `admin@example.com` is assigned `Admin`, and provider roles accepted by the new provider flow are `Provider`, `Doctor`, `Physician`, and `Clinician`. The live database role values and current login role were not queried. To grant administrator access to one chosen account, run this yourself after confirming the email:
+
+```sql
+UPDATE users SET role = 'Admin' WHERE email = 'your.login@example.com';
+```
+
+The new Patients UI uses `/patients`, `/patients/new`, `/patients/:id`, and `/patients/:id/edit`. The preserved legacy list is available at `/patients-legacy`; its singular add/detail routes remain available. The isolated Jest/Supertest suite runs with `npm run test:unit -- --runInBand`; tests mock the database and do not read or write MySQL. `npm test` remains unchanged and runs `test_backend.js`.
+
+Before debugging deployment-specific SQL, run `npm run check:schema`. It reports the MySQL server version and any missing tables/columns required by dashboard, calendar, provider, patient-record, and authentication queries. It issues only `SELECT` statements against `INFORMATION_SCHEMA` and does not modify the database. The checker uses the backend's configured connection when you run it; it was not run as part of this change.
+
+Schema compatibility fixes: patient-record reads no longer select `patients.updated_at`; provider role filters now bind each role explicitly, use simple bound status/search patterns, and pass integer page bounds through mysql2's promise `query` API. Dashboard queries now use the promise pool, and missing aggregate/list rows map to zero values or empty arrays. No `003` migration was added because the reported patient column can be avoided. The real table definitions/version were not present in the request, so validate the remaining required columns with the checker before treating deployment compatibility as confirmed.
+
+Recommended index for larger installations: `CREATE INDEX idx_users_role_status ON users (role, status);` to support provider lookup and status filtering. Existing patient name/status indexes support common listing paths; no index change is required for correctness.

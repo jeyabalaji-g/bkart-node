@@ -1,5 +1,6 @@
 require("dotenv").config();
 const http = require("http");
+// All hard-coded patient payloads in this test are synthetic test fixtures.
 const app = require("./server");
 const jwt = require("jsonwebtoken");
 

@@ -1,5 +1,4 @@
--- Optional sample rows for local development only. All names, contact details,
--- appointment data, and financial values below are fictional placeholders.
+-- All data in this file is entirely fictional and is for local development only.
 -- Requires database/schema.sql and an otherwise unused database.
 
 USE bkart_ehr;

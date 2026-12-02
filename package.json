@@ -7,7 +7,8 @@
     "start": "node server.js",
     "dev": "nodemon server.js",
     "init-db": "node database/initDb.js",
-    "test": "node test_backend.js"
+    "test": "node test_backend.js",
+    "test:unit": "jest"
   },
   "keywords": [],
   "author": "",
@@ -22,6 +23,8 @@
     "mysql2": "^3.23.0"
   },
   "devDependencies": {
-    "nodemon": "^3.1.14"
+    "jest": "^30.5.2",
+    "nodemon": "^3.1.14",
+    "supertest": "^7.3.2"
   }
 }

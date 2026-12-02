@@ -1,4 +1,4 @@
--- Synthetic sample seed data for the BKart EHR demo. All identities and organization details are fictional.
+-- All data in this file is entirely fictional and is for local development only.
 -- Safe idempotency: Checks if rows exist before inserting
 
 -- 1. Demo account required by the user_settings and notification_settings rows below.

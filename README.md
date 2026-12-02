@@ -148,3 +148,10 @@ Unless stated otherwise, endpoints below require a bearer token. Login and logou
 
 `npm run dev` starts the server with nodemon. `npm test` runs `test_backend.js` against the configured database and API; it creates and deletes test records, so use a disposable development database.
 
+# Dashboard summary
+
+`GET /api/dashboard/summary` returns the BKart dashboard KPIs, today's schedule, recent patients, upcoming appointments, billing and appointment status summaries, alerts, and recent activity. A JWT bearer token is required. Optional query parameters are `range` (`today`, `7days`, or `30days`; defaults to `today`) and `provider` (provider name, up to 150 characters). Invalid query parameters return `400` in the standard `{ success, message, errors }` format; successful responses use `{ success, message, data }` through the existing `apiResponse` utility.
+
+The dashboard service uses parameterized MySQL queries against the existing `patients`, `appointments`, `invoices`, and `audit_logs` tables. Existing appointment date and invoice date/status indexes support the main date-filtered reads. For larger tables, consider adding `INDEX idx_patients_created_at (created_at)` for recent patient/monthly registration queries and `INDEX idx_appointments_provider_date (provider_name, appointment_date)` for provider-filtered schedule reads. No schema change is required for this endpoint.
+
+Dashboard tests run separately from the existing backend script: `npm run test:unit`. Jest and Supertest are development dependencies; tests mock dotenv and the database pool and do not connect to MySQL. The existing `npm test` command remains `node test_backend.js`.

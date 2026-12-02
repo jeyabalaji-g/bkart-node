@@ -1,3 +1,4 @@
+// All appointment and billing demo values seeded here are fictional; patient IDs reference existing database rows.
 require("dotenv").config();
 const fs = require("fs");
 const path = require("path");

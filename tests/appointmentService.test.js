@@ -123,6 +123,10 @@ describe("appointment service API-backed calendar", () => {
         const [sql, params] = poolQuery.mock.calls[0];
         expect(sql).toContain("a.appointment_type = ?");
         expect(sql).toContain("a.appointment_date >= ? AND a.appointment_date <= ?");
+        expect(sql).toContain("a.status = ?");
+        expect(sql).toContain("CONCAT(p.first_name, ' ', p.last_name)");
+        expect(sql).toContain("p.phone AS patient_phone");
+        expect(sql).toContain("u.name AS provider_user_name");
         expect(params).toEqual(["2026-12-01", "2026-12-31", "Dr. Example", "Dr. Example", "Scheduled", "Consultation", "%Taylor%", "%Taylor%", "%Taylor%", "%Taylor%"]);
     });
 

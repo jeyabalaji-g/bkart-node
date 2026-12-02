@@ -8,6 +8,7 @@
     "dev": "nodemon server.js",
     "init-db": "node database/initDb.js",
     "check:schema": "node scripts/checkSchema.js",
+    "diagnose": "node scripts/diagnose.js",
     "test": "node test_backend.js",
     "test:unit": "jest"
   },

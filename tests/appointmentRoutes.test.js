@@ -55,4 +55,15 @@ describe("appointment calendar and providers routes", () => {
         expect(response.body.errors).toContain("end_time must be strictly after start_time");
         expect(getConnection).not.toHaveBeenCalled();
     });
+
+    test("ignores an empty optional patientId filter", async () => {
+        poolQuery.mockResolvedValueOnce([[], []]);
+        const response = await request(app).get("/api/appointments/calendar")
+            .query({ startDate: "2026-12-01", endDate: "2026-12-02", patientId: "" })
+            .set("Authorization", `Bearer ${token}`);
+        expect(response.status).toBe(200);
+        const [sql, params] = poolQuery.mock.calls[1];
+        expect(sql).not.toContain("a.patient_id = ?");
+        expect(params).toEqual(["2026-12-01", "2026-12-02"]);
+    });
 });

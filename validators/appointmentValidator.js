@@ -82,7 +82,7 @@ const validateCalendarQuery = (query) => {
             errors.push(`${key} must be a string up to 150 characters`);
         }
     }
-    if (query.patientId !== undefined && (!/^\d+$/.test(String(query.patientId)) || Number(query.patientId) < 1)) errors.push("patientId must be a positive patient id");
+    if (query.patientId !== undefined && query.patientId !== "" && (!/^\d+$/.test(String(query.patientId)) || Number(query.patientId) < 1)) errors.push("patientId must be a positive patient id");
     if (query.status && !VALID_STATUSES.includes(query.status)) errors.push(`status must be one of: ${VALID_STATUSES.join(", ")}`);
     return errors;
 };

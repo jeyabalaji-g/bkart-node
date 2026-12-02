@@ -16,7 +16,7 @@ const authMiddleware = async (req, res, next) => {
     }
 
     try {
-        const [rows] = await db.promise().query("SELECT status FROM users WHERE id = ? LIMIT 1", [decoded.id]);
+        const [rows] = await db.promise().query("SELECT u.status FROM users u WHERE u.id = ? LIMIT 1", [decoded.id]);
         if (!rows.length || String(rows[0].status || "active").toLowerCase() !== "active") {
             return res.status(401).json({ success: false, message: "This account is inactive or no longer exists." });
         }

@@ -10,6 +10,10 @@ const mapInput = (data) => ({
     bloodGroup: data.bloodGroup || null,
     address: data.address || null
 });
+const shape = (row) => {
+    const normalized = String(row.status || "").trim().toLowerCase();
+    return { ...row, status: normalized === "active" ? "Active" : normalized === "inactive" ? "Inactive" : normalized ? row.status : "Active" };
+};
 
 const list = async ({ search = "", status = "Active", page = 1, limit = 10 } = {}) => {
     const pool = db.promise();
@@ -18,17 +22,20 @@ const list = async ({ search = "", status = "Active", page = 1, limit = 10 } = {
     const searchTerm = String(search).trim();
     const needle = `%${searchTerm}%`;
     const patientNumber = searchTerm.replace(/^PAT-/i, "");
-    const statusPattern = status === "All" ? "%" : status;
     const patientNumberPattern = `%${patientNumber}%`;
-    const values = [statusPattern, needle, needle, patientNumberPattern];
-    const [[count]] = await pool.query("SELECT COUNT(*) AS total FROM patients WHERE status LIKE ? AND (CONCAT(first_name, ' ', last_name) LIKE ? OR phone LIKE ? OR CAST(id AS CHAR) LIKE ?)", values);
-    const [rows] = await pool.query("SELECT id, first_name AS firstName, last_name AS lastName, dob, gender, phone, email, blood_group AS bloodGroup, address, status, created_at AS createdAt FROM patients WHERE status LIKE ? AND (CONCAT(first_name, ' ', last_name) LIKE ? OR phone LIKE ? OR CAST(id AS CHAR) LIKE ?) ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?", [...values, pageSize, (pageNumber - 1) * pageSize]);
-    return { items: rows.map((row) => ({ ...row, patientNumber: `PAT-${row.id}` })), page: pageNumber, limit: pageSize, total: Number(count.total), totalPages: Math.ceil(Number(count.total) / pageSize) };
+    const searchValues = [needle, needle, patientNumberPattern];
+    const statusFilter = status === "All"
+        ? "1 = 1"
+        : "LOWER(COALESCE(NULLIF(TRIM(status), ''), 'active')) = LOWER(?)";
+    const values = status === "All" ? searchValues : [status, ...searchValues];
+    const [[count]] = await pool.query(`SELECT COUNT(*) AS total FROM patients WHERE ${statusFilter} AND (CONCAT(first_name, ' ', last_name) LIKE ? OR phone LIKE ? OR CAST(id AS CHAR) LIKE ?)`, values);
+    const [rows] = await pool.query(`SELECT id, first_name AS firstName, last_name AS lastName, dob, gender, phone, email, blood_group AS bloodGroup, address, status, created_at AS createdAt FROM patients WHERE ${statusFilter} AND (CONCAT(first_name, ' ', last_name) LIKE ? OR phone LIKE ? OR CAST(id AS CHAR) LIKE ?) ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`, [...values, pageSize, (pageNumber - 1) * pageSize]);
+    return { items: rows.map((row) => ({ ...shape(row), patientNumber: `PAT-${row.id}` })), page: pageNumber, limit: pageSize, total: Number(count.total), totalPages: Math.ceil(Number(count.total) / pageSize) };
 };
 
 const getById = async (id) => {
     const [rows] = await db.promise().query("SELECT id, first_name AS firstName, last_name AS lastName, dob, gender, phone, email, blood_group AS bloodGroup, address, status, created_at AS createdAt FROM patients WHERE id = ? LIMIT 1", [id]);
-    return rows[0] ? { ...rows[0], patientNumber: `PAT-${rows[0].id}` } : null;
+    return rows[0] ? { ...shape(rows[0]), patientNumber: `PAT-${rows[0].id}` } : null;
 };
 
 const findDuplicate = async (data, excludeId = null) => {

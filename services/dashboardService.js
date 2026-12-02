@@ -7,43 +7,43 @@ const getSummary = async ({ range = "today", provider = "" } = {}) => {
     const providerFilter = [providerName, providerName];
     const queries = [
         pool.query(`SELECT
-            SUM(CASE WHEN appointment_date = CURDATE() THEN 1 ELSE 0 END) AS today_count,
-            SUM(CASE WHEN appointment_date = DATE_SUB(CURDATE(), INTERVAL 1 DAY) THEN 1 ELSE 0 END) AS previous_count,
-            SUM(CASE WHEN appointment_date BETWEEN CURDATE() AND DATE_ADD(CURDATE(), INTERVAL ? DAY) THEN 1 ELSE 0 END) AS range_count,
-            SUM(CASE WHEN appointment_date = CURDATE() AND status = 'No Show' THEN 1 ELSE 0 END) AS no_show_count,
-            SUM(CASE WHEN appointment_date = CURDATE() AND status NOT IN ('Cancelled', 'No Show') THEN 1 ELSE 0 END) AS eligible_count,
-            SUM(CASE WHEN appointment_date = DATE_SUB(CURDATE(), INTERVAL 1 DAY) AND status = 'No Show' THEN 1 ELSE 0 END) AS previous_no_show,
-            SUM(CASE WHEN appointment_date = DATE_SUB(CURDATE(), INTERVAL 1 DAY) AND status NOT IN ('Cancelled', 'No Show') THEN 1 ELSE 0 END) AS previous_eligible
-            FROM appointments WHERE (? = '' OR provider_name = ?)`, [rangeDays - 1, ...providerFilter]),
+            SUM(CASE WHEN a.appointment_date = CURDATE() THEN 1 ELSE 0 END) AS today_count,
+            SUM(CASE WHEN a.appointment_date = DATE_SUB(CURDATE(), INTERVAL 1 DAY) THEN 1 ELSE 0 END) AS previous_count,
+            SUM(CASE WHEN a.appointment_date BETWEEN CURDATE() AND DATE_ADD(CURDATE(), INTERVAL ? DAY) THEN 1 ELSE 0 END) AS range_count,
+            SUM(CASE WHEN a.appointment_date = CURDATE() AND a.status = 'No Show' THEN 1 ELSE 0 END) AS no_show_count,
+            SUM(CASE WHEN a.appointment_date = CURDATE() AND a.status NOT IN ('Cancelled', 'No Show') THEN 1 ELSE 0 END) AS eligible_count,
+            SUM(CASE WHEN a.appointment_date = DATE_SUB(CURDATE(), INTERVAL 1 DAY) AND a.status = 'No Show' THEN 1 ELSE 0 END) AS previous_no_show,
+            SUM(CASE WHEN a.appointment_date = DATE_SUB(CURDATE(), INTERVAL 1 DAY) AND a.status NOT IN ('Cancelled', 'No Show') THEN 1 ELSE 0 END) AS previous_eligible
+            FROM appointments a WHERE (? = '' OR a.provider_name = ?)`, [rangeDays - 1, ...providerFilter]),
         pool.query(`SELECT
-            SUM(CASE WHEN created_at >= DATE_FORMAT(CURDATE(), '%Y-%m-01') THEN 1 ELSE 0 END) AS current_count,
-            SUM(CASE WHEN created_at >= DATE_FORMAT(DATE_SUB(CURDATE(), INTERVAL 1 MONTH), '%Y-%m-01') AND created_at < DATE_FORMAT(CURDATE(), '%Y-%m-01') THEN 1 ELSE 0 END) AS previous_count
-            FROM patients WHERE (? = 1)`, [1]),
+            SUM(CASE WHEN p.created_at >= DATE_FORMAT(CURDATE(), '%Y-%m-01') THEN 1 ELSE 0 END) AS current_count,
+            SUM(CASE WHEN p.created_at >= DATE_FORMAT(DATE_SUB(CURDATE(), INTERVAL 1 MONTH), '%Y-%m-01') AND p.created_at < DATE_FORMAT(CURDATE(), '%Y-%m-01') THEN 1 ELSE 0 END) AS previous_count
+            FROM patients p WHERE (? = 1)`, [1]),
         pool.query(`SELECT
-            SUM(CASE WHEN invoice_date >= DATE_FORMAT(CURDATE(), '%Y-%m-01') THEN paid_amount ELSE 0 END) AS current_revenue,
-            SUM(CASE WHEN invoice_date >= DATE_FORMAT(DATE_SUB(CURDATE(), INTERVAL 1 MONTH), '%Y-%m-01') AND invoice_date < DATE_FORMAT(CURDATE(), '%Y-%m-01') THEN paid_amount ELSE 0 END) AS previous_revenue,
-            SUM(CASE WHEN status != 'Cancelled' THEN balance_amount ELSE 0 END) AS outstanding,
-            SUM(CASE WHEN status != 'Cancelled' AND invoice_date >= DATE_FORMAT(CURDATE(), '%Y-%m-01') THEN balance_amount ELSE 0 END) AS current_outstanding,
-            SUM(CASE WHEN status != 'Cancelled' AND invoice_date >= DATE_FORMAT(DATE_SUB(CURDATE(), INTERVAL 1 MONTH), '%Y-%m-01') AND invoice_date < DATE_FORMAT(CURDATE(), '%Y-%m-01') THEN balance_amount ELSE 0 END) AS previous_outstanding
-            FROM invoices WHERE (? = 1)`, [1]),
-        pool.query(`SELECT appointment_date, start_time, end_time, appointment_type, status,
-            appointment_number, provider_name, department, p.id AS patient_id,
+            SUM(CASE WHEN i.invoice_date >= DATE_FORMAT(CURDATE(), '%Y-%m-01') THEN i.paid_amount ELSE 0 END) AS current_revenue,
+            SUM(CASE WHEN i.invoice_date >= DATE_FORMAT(DATE_SUB(CURDATE(), INTERVAL 1 MONTH), '%Y-%m-01') AND i.invoice_date < DATE_FORMAT(CURDATE(), '%Y-%m-01') THEN i.paid_amount ELSE 0 END) AS previous_revenue,
+            SUM(CASE WHEN i.status != 'Cancelled' THEN i.balance_amount ELSE 0 END) AS outstanding,
+            SUM(CASE WHEN i.status != 'Cancelled' AND i.invoice_date >= DATE_FORMAT(CURDATE(), '%Y-%m-01') THEN i.balance_amount ELSE 0 END) AS current_outstanding,
+            SUM(CASE WHEN i.status != 'Cancelled' AND i.invoice_date >= DATE_FORMAT(DATE_SUB(CURDATE(), INTERVAL 1 MONTH), '%Y-%m-01') AND i.invoice_date < DATE_FORMAT(CURDATE(), '%Y-%m-01') THEN i.balance_amount ELSE 0 END) AS previous_outstanding
+            FROM invoices i WHERE (? = 1)`, [1]),
+        pool.query(`SELECT a.appointment_date, a.start_time, a.end_time, a.appointment_type, a.status,
+            a.appointment_number, a.provider_name, a.department, p.id AS patient_id,
             CONCAT(p.first_name, ' ', p.last_name) AS patient_name
             FROM appointments a JOIN patients p ON p.id = a.patient_id
-            WHERE appointment_date = CURDATE() AND (? = '' OR provider_name = ?)
-            ORDER BY start_time LIMIT 100`, providerFilter),
-        pool.query(`SELECT month_start, SUM(paid_amount) AS revenue FROM (
-            SELECT DATE_FORMAT(invoice_date, '%Y-%m-01') AS month_start, paid_amount
-            FROM invoices WHERE invoice_date >= DATE_SUB(DATE_FORMAT(CURDATE(), '%Y-%m-01'), INTERVAL 5 MONTH)
-              AND status != 'Cancelled' AND (? = 1)
-        ) monthly GROUP BY month_start ORDER BY month_start`, [1]),
-        pool.query(`SELECT status, COUNT(*) AS count FROM invoices
-            WHERE status != 'Cancelled' AND (? = 1) GROUP BY status`, [1]),
-        pool.query(`SELECT status, COUNT(*) AS count FROM appointments
-            WHERE appointment_date BETWEEN DATE_SUB(CURDATE(), INTERVAL ? DAY) AND CURDATE()
-              AND (? = '' OR provider_name = ?) GROUP BY status`, [rangeDays - 1, ...providerFilter]),
-        pool.query(`SELECT id, first_name, last_name, created_at FROM patients
-            WHERE (? = 1) ORDER BY created_at DESC LIMIT 5`, [1]),
+            WHERE a.appointment_date = CURDATE() AND (? = '' OR a.provider_name = ?)
+            ORDER BY a.start_time LIMIT 100`, providerFilter),
+        pool.query(`SELECT monthly.month_start, SUM(monthly.paid_amount) AS revenue FROM (
+            SELECT DATE_FORMAT(i.invoice_date, '%Y-%m-01') AS month_start, i.paid_amount
+            FROM invoices i WHERE i.invoice_date >= DATE_SUB(DATE_FORMAT(CURDATE(), '%Y-%m-01'), INTERVAL 5 MONTH)
+              AND i.status != 'Cancelled' AND (? = 1)
+        ) monthly GROUP BY monthly.month_start ORDER BY monthly.month_start`, [1]),
+        pool.query(`SELECT i.status, COUNT(*) AS count FROM invoices i
+            WHERE i.status != 'Cancelled' AND (? = 1) GROUP BY i.status`, [1]),
+        pool.query(`SELECT a.status, COUNT(*) AS count FROM appointments a
+            WHERE a.appointment_date BETWEEN DATE_SUB(CURDATE(), INTERVAL ? DAY) AND CURDATE()
+              AND (? = '' OR a.provider_name = ?) GROUP BY a.status`, [rangeDays - 1, ...providerFilter]),
+        pool.query(`SELECT p.id, p.first_name, p.last_name, p.created_at FROM patients p
+            WHERE (? = 1) ORDER BY p.created_at DESC LIMIT 5`, [1]),
         pool.query(`SELECT a.appointment_number, a.appointment_date, a.start_time, a.status,
             a.appointment_type, a.provider_name, p.id AS patient_id,
             CONCAT(p.first_name, ' ', p.last_name) AS patient_name
@@ -54,10 +54,10 @@ const getSummary = async ({ range = "today", provider = "" } = {}) => {
         pool.query(`SELECT id, action, entity_type, entity_id, details, created_at FROM audit_logs
             WHERE (? = 1) ORDER BY created_at DESC LIMIT 6`, [1]),
         pool.query(`SELECT
-            SUM(CASE WHEN status IN ('Scheduled', 'Confirmed') AND appointment_date = CURDATE() THEN 1 ELSE 0 END) AS unconfirmed,
-            (SELECT COUNT(*) FROM invoices WHERE status != 'Cancelled' AND balance_amount > 0 AND due_date < CURDATE()) AS overdue,
-            (SELECT COUNT(*) FROM patients WHERE phone IS NULL OR phone = '' OR email IS NULL OR email = '') AS incomplete
-            FROM appointments WHERE (? = '' OR provider_name = ?)`, providerFilter)
+            SUM(CASE WHEN a.status IN ('Scheduled', 'Confirmed') AND a.appointment_date = CURDATE() THEN 1 ELSE 0 END) AS unconfirmed,
+            (SELECT COUNT(*) FROM invoices i WHERE i.status != 'Cancelled' AND i.balance_amount > 0 AND i.due_date < CURDATE()) AS overdue,
+            (SELECT COUNT(*) FROM patients p WHERE p.phone IS NULL OR p.phone = '' OR p.email IS NULL OR p.email = '') AS incomplete
+            FROM appointments a WHERE (? = '' OR a.provider_name = ?)`, providerFilter)
     ];
     const results = await Promise.all(queries);
     const rows = results.map(([data]) => Array.isArray(data) ? data : []);

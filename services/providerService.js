@@ -16,12 +16,12 @@ const list = async ({ search = "", status = "Active", page = 1, limit = 10 } = {
     const pageNumber = Math.max(1, Number(page) || 1);
     const pageSize = Math.min(100, Math.max(1, Number(limit) || 10));
     const term = `%${String(search).trim()}%`;
-    const statusPattern = status === "All" ? "%" : status;
+    const statusClause = status === "All" ? "1 = 1" : "LOWER(COALESCE(NULLIF(TRIM(u.status), ''), 'active')) = LOWER(?)";
     const roles = PROVIDER_ROLES.map((role) => role.toLowerCase());
-    const base = [...roles, statusPattern, term, term, term, term];
+    const filterValues = status === "All" ? [...roles, term, term, term, term] : [...roles, status, term, term, term, term];
     const pool = db.promise();
-    const [[count]] = await pool.query("SELECT COUNT(*) AS total FROM users u LEFT JOIN user_settings s ON s.user_id = u.id WHERE (LOWER(u.role) = ? OR LOWER(u.role) = ? OR LOWER(u.role) = ? OR LOWER(u.role) = ?) AND u.status LIKE ? AND (u.name LIKE ? OR u.email LIKE ? OR s.specialty LIKE ? OR s.department LIKE ?)", base);
-    const [rows] = await pool.query("SELECT u.id, u.name, u.email, u.role, u.status, s.phone, s.specialty, s.department FROM users u LEFT JOIN user_settings s ON s.user_id = u.id WHERE (LOWER(u.role) = ? OR LOWER(u.role) = ? OR LOWER(u.role) = ? OR LOWER(u.role) = ?) AND u.status LIKE ? AND (u.name LIKE ? OR u.email LIKE ? OR s.specialty LIKE ? OR s.department LIKE ?) ORDER BY u.name LIMIT ? OFFSET ?", [...base, pageSize, (pageNumber - 1) * pageSize]);
+    const [[count]] = await pool.query(`SELECT COUNT(*) AS total FROM users u LEFT JOIN user_settings s ON s.user_id = u.id WHERE (LOWER(u.role) = ? OR LOWER(u.role) = ? OR LOWER(u.role) = ? OR LOWER(u.role) = ?) AND ${statusClause} AND (u.name LIKE ? OR u.email LIKE ? OR s.specialty LIKE ? OR s.department LIKE ?)`, filterValues);
+    const [rows] = await pool.query(`SELECT u.id, u.name, u.email, u.role, u.status, s.phone, s.specialty, s.department FROM users u LEFT JOIN user_settings s ON s.user_id = u.id WHERE (LOWER(u.role) = ? OR LOWER(u.role) = ? OR LOWER(u.role) = ? OR LOWER(u.role) = ?) AND ${statusClause} AND (u.name LIKE ? OR u.email LIKE ? OR s.specialty LIKE ? OR s.department LIKE ?) ORDER BY u.name LIMIT ? OFFSET ?`, [...filterValues, pageSize, (pageNumber - 1) * pageSize]);
     return { items: rows.map(shape), page: pageNumber, limit: pageSize, total: Number(count.total), totalPages: Math.ceil(Number(count.total) / pageSize) };
 };
 const assertEmailAvailable = async (email, excludingId = null) => {

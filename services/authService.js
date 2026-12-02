@@ -63,6 +63,12 @@ const login = (email, password) => {
 
 };
 
+const getAccountStatus = async (userId) => {
+    const [rows] = await db.promise().query("SELECT id, status FROM users WHERE id = ? LIMIT 1", [userId]);
+    return rows[0] || null;
+};
+
 module.exports = {
-    login
+    login,
+    getAccountStatus
 };

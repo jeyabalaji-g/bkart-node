@@ -49,6 +49,20 @@ describe("dashboardService.getSummary", () => {
         expect(pool.query.mock.calls[0][1]).toContain("Dr. Test Provider");
     });
 
+    test("qualifies shared columns in dashboard join and subquery SQL", async () => {
+        await dashboardService.getSummary({ range: "7days", provider: "Dr. Test Provider" });
+        const sql = pool.query.mock.calls.map(([statement]) => statement);
+        expect(sql[3]).toContain("a.status");
+        expect(sql[3]).toContain("p.id AS patient_id");
+        expect(sql[8]).toContain("a.status IN");
+        expect(sql[8]).toContain("p.id AS patient_id");
+        expect(sql[10]).toContain("a.status IN");
+        expect(sql[10]).toContain("i.status");
+        expect(sql[10]).toContain("p.phone");
+        expect(sql[10]).toContain("p.email");
+        expect(sql[10]).toContain("a.provider_name");
+    });
+
     test("returns zero metrics and empty lists when tables have no rows", async () => {
         pool.query.mockReset();
         pool.promise.mockReturnValue({ query: pool.query });
